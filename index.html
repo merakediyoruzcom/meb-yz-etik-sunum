@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eğitimde Yapay Zekâ Etik Kullanım Rehberi — Semantic Zoom Sunumu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #071324;
+      --bg-radial: #0f2544;
+      --accent-cyan: #22d3ee;
+      --accent-blue: #38bdf8;
+      --accent-emerald: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+      --accent-violet: #a78bfa;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #112a4d 0%, #09182e 55%, #050d1a 100%);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+    }
+
+    /* Viewport & Virtual 4000x4000 Canvas */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4000px;
+      height: 4000px;
+      transform-origin: 0 0;
+      transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Ambient Star / Grid Dots */
+    .canvas-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(rgba(56, 189, 248, 0.14) 1.5px, transparent 1.5px);
+      background-size: 90px 90px;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* Center Hub */
+    .center-hub {
+      position: absolute;
+      left: 2000px;
+      top: 2000px;
+      width: 620px;
+      height: 620px;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, rgba(14, 116, 144, 0.42), rgba(15, 23, 42, 0.92) 72%);
+      border: 3px solid rgba(56, 189, 248, 0.55);
+      box-shadow:
+        0 0 90px rgba(34, 211, 238, 0.22),
+        inset 0 0 60px rgba(56, 189, 248, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 48px;
+      cursor: pointer;
+      transition: border-color 0.4s ease, box-shadow 0.4s ease, opacity 0.6s ease;
+    }
+
+    .center-hub:hover {
+      border-color: rgba(34, 211, 238, 0.95);
+      box-shadow: 0 0 120px rgba(34, 211, 238, 0.35), inset 0 0 70px rgba(56, 189, 248, 0.22);
+    }
+
+    /* Main Topic Sphere (Layer 0 -> Layer 1) */
+    .topic-sphere {
+      position: absolute;
+      width: 580px;
+      height: 580px;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 25%, rgba(30, 41, 59, 0.94), rgba(10, 18, 34, 0.97) 78%);
+      border: 3px solid var(--node-color, #38bdf8);
+      box-shadow:
+        0 0 65px var(--node-glow, rgba(56, 189, 248, 0.24)),
+        inset 0 0 45px var(--node-glow, rgba(56, 189, 248, 0.12));
+      transition: box-shadow 0.4s ease, border-color 0.4s ease, transform 0.35s ease;
+      cursor: pointer;
+    }
+
+    .topic-sphere:hover {
+      box-shadow:
+        0 0 100px var(--node-glow, rgba(56, 189, 248, 0.42)),
+        inset 0 0 60px var(--node-glow, rgba(56, 189, 248, 0.2));
+    }
+
+    /* Macro Label (Visible ONLY at Layer 0 / when not focused) */
+    .macro-view {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 44px;
+      transition: opacity 0.45s ease, transform 0.5s ease;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .topic-sphere.is-focused .macro-view,
+    .topic-sphere.is-deep .macro-view {
+      opacity: 0;
+      transform: scale(1.12);
+      pointer-events: none;
+    }
+
+    /* Detail Layer (Visible ONLY at Layer 1 / when focused) */
+    .detail-layer {
+      position: absolute;
+      inset: 28px;
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 46px 48px 36px;
+      text-align: center;
+      opacity: 0;
+      transform: scale(0.92);
+      pointer-events: none;
+      transition: opacity 0.5s ease 0.18s, transform 0.55s ease 0.12s;
+    }
+
+    .topic-sphere.is-focused .detail-layer {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+
+    .topic-sphere.is-deep .detail-layer {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: none;
+    }
+
+    .topic-sphere.is-deep .detail-header-content {
+      opacity: 0.08;
+      transition: opacity 0.4s ease;
+    }
+
+    .detail-header-content {
+      transition: opacity 0.4s ease;
+    }
+
+    /* Micro Node (Çekirdek Küre — Layer 1 -> Layer 2) */
+    .micro-node {
+      position: absolute;
+      width: 126px;
+      height: 126px;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, rgba(15, 23, 42, 0.96), rgba(6, 13, 27, 0.99));
+      border: 2.5px solid var(--node-color, #38bdf8);
+      box-shadow: 0 0 28px var(--node-glow, rgba(56, 189, 248, 0.35));
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.4s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .micro-node:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+      box-shadow: 0 0 42px var(--node-glow, rgba(56, 189, 248, 0.55));
+    }
+
+    .micro-label {
+      position: absolute;
+      inset: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px;
+      transition: opacity 0.35s ease;
+      opacity: 1;
+    }
+
+    .micro-node.is-active-micro .micro-label {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* High-DPI Sub-Detail Layer inside Micro Node (scaled 0.25x so at 4x canvas zoom it is crisp 1x!) */
+    .sub-detail-layer {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 440px;
+      height: 440px;
+      transform: translate(-50%, -50%) scale(0.25);
+      border-radius: 9999px;
+      padding: 44px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease 0.22s;
+    }
+
+    .micro-node.is-active-micro .sub-detail-layer {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Dim inactive micro-nodes when another micro-node is active */
+    .topic-sphere.is-deep .micro-node:not(.is-active-micro) {
+      opacity: 0.12;
+      pointer-events: none;
+    }
+
+    /* Pulse ring on micro-nodes at Layer 1 */
+    @keyframes subtlePulse {
+      0%, 100% { box-shadow: 0 0 24px var(--node-glow, rgba(56, 189, 248, 0.35)); }
+      50% { box-shadow: 0 0 38px var(--node-glow, rgba(56, 189, 248, 0.65)); }
+    }
+    .topic-sphere.is-focused .micro-node {
+      animation: subtlePulse 2.8s ease-in-out infinite;
+    }
+
+    /* HUD Glass */
+    .hud-glass {
+      background: rgba(8, 19, 36, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    /* Custom Scrollbar for Speaker Notes */
+    .notes-scroll::-webkit-scrollbar { width: 5px; }
+    .notes-scroll::-webkit-scrollbar-track { background: transparent; }
+    .notes-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 99px; }
+  </style>
+</head>
+<body>
+  <!-- Viewport & Virtual Canvas -->
+  <div id="viewport">
+    <div id="canvas">
+      <div class="canvas-grid"></div>
+
+      <!-- Orbital Rings & Connection Lines (SVG) -->
+      <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 4000 4000" fill="none">
+        <!-- Concentric Compass Rings -->
+        <circle cx="2000" cy="2000" r="560" stroke="rgba(56,189,248,0.14)" stroke-width="2" stroke-dasharray="10 14" />
+        <circle cx="2000" cy="2000" r="1020" stroke="rgba(56,189,248,0.18)" stroke-width="2.5" stroke-dasharray="16 18" />
+        <circle cx="2000" cy="2000" r="1360" stroke="rgba(148,163,184,0.08)" stroke-width="2" />
+
+        <!-- Spokes connecting Center (2000,2000) to 5 Main Spheres -->
+        <line x1="2000" y1="2000" x2="1160" y2="1280" stroke="rgba(56,189,248,0.32)" stroke-width="3" stroke-dasharray="12 10" />
+        <line x1="2000" y1="2000" x2="2840" y2="1280" stroke="rgba(251,191,36,0.32)" stroke-width="3" stroke-dasharray="12 10" />
+        <line x1="2000" y1="2000" x2="2960" y2="2460" stroke="rgba(52,211,153,0.32)" stroke-width="3" stroke-dasharray="12 10" />
+        <line x1="2000" y1="2000" x2="2000" y2="2980" stroke="rgba(251,113,133,0.32)" stroke-width="3" stroke-dasharray="12 10" />
+        <line x1="2000" y1="2000" x2="1040" y2="2460" stroke="rgba(167,139,250,0.32)" stroke-width="3" stroke-dasharray="12 10" />
+
+        <!-- Subtle Orbit Flow Arcs -->
+        <path d="M 1160 1280 Q 2000 840 2840 1280" stroke="rgba(148,163,184,0.12)" stroke-width="2" fill="none" />
+        <path d="M 2840 1280 Q 3260 1880 2960 2460" stroke="rgba(148,163,184,0.12)" stroke-width="2" fill="none" />
+        <path d="M 2960 2460 Q 2540 3020 2000 2980" stroke="rgba(148,163,184,0.12)" stroke-width="2" fill="none" />
+        <path d="M 2000 2980 Q 1460 3020 1040 2460" stroke="rgba(148,163,184,0.12)" stroke-width="2" fill="none" />
+        <path d="M 1040 2460 Q 740 1880 1160 1280" stroke="rgba(148,163,184,0.12)" stroke-width="2" fill="none" />
+      </svg>
+
+      <!-- CENTER HUB (BIG PICTURE) -->
+      <div id="center-hub" class="center-hub" onclick="goToStep(0)">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-sm font-semibold tracking-wider uppercase mb-5">
+          T.C. Millî Eğitim Bakanlığı · Aralık 2026
+        </div>
+        <h1 class="font-display text-5xl font-bold leading-tight text-white mb-4">
+          Eğitimde Yapay Zekâ<br />
+          <span class="text-cyan-300">Etik Kullanım Rehberi</span>
+        </h1>
+        <p class="text-slate-300 text-lg max-w-md leading-relaxed">
+          İnsan merkezli, şeffaf ve hesap verebilir yapay zekâ ekosistemi için okul ve öğretmen pusulası
+        </p>
+        <div class="mt-6 flex items-center gap-3 text-xs font-medium text-cyan-200/80 tracking-wide uppercase">
+          <span>YAZEK</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span>8 İlke</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span>7 Risk</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span>10 Senaryo</span>
+        </div>
+      </div>
+
+      <!-- SPHERE 1: YAZEK & 8 ETİK İLKE -->
+      <div id="node-yazek" class="topic-sphere" style="left: 1160px; top: 1280px; --node-color: #38bdf8; --node-glow: rgba(56,189,248,0.28);" onclick="handleNodeClick(event, 'yazek')">
+        <!-- Layer 0: Macro View -->
+        <div class="macro-view">
+          <div class="w-24 h-24 rounded-3xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center mb-6 text-sky-300">
+            <svg class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l1.75 1.75 3.75-4" />
+            </svg>
+          </div>
+          <span class="text-sky-300 text-sm font-bold tracking-widest uppercase mb-2">01 · Yönetişim</span>
+          <h2 class="font-display text-4xl font-bold text-white leading-snug">YAZEK &amp;<br />8 Etik İlke</h2>
+        </div>
+
+        <!-- Layer 1: Detail Layer -->
+        <div class="detail-layer">
+          <div class="detail-header-content w-full">
+            <span class="inline-block px-3 py-1 rounded-full bg-sky-500/15 text-sky-300 text-xs font-bold uppercase tracking-wider mb-2">Bölüm 1 · Kurumsal Çerçeve</span>
+            <h3 class="font-display text-2xl font-bold text-white mb-2">Önleyici Etik Yönetişim</h3>
+            <p class="text-slate-300 text-sm leading-relaxed max-w-sm mx-auto mb-3">
+              "Hangi YZ aracı?" değil; <strong class="text-white">hangi koşullarda, hangi amaçla ve hangi etik sorumlulukla</strong> kullanılacağı esastır.
+            </p>
+            <div class="grid grid-cols-2 gap-2.5 max-w-sm mx-auto text-left text-xs">
+              <div class="bg-slate-800/75 border border-sky-400/25 rounded-xl p-2.5">
+                <div class="text-sky-300 font-bold mb-0.5">TYMM &amp; 2025–2029</div>
+                <div class="text-slate-300">İnsan merkezli, erdem temelli eğitim vizyonu.</div>
+              </div>
+              <div class="bg-slate-800/75 border border-sky-400/25 rounded-xl p-2.5">
+                <div class="text-sky-300 font-bold mb-0.5">YAZEK Portalı</div>
+                <div class="text-slate-300">2 Şubat 2026 itibarıyla çevrim içi beyan sistemi.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Micro Node 1A: YAZEK Süreci -->
+          <div id="micro-yazek-flow" class="micro-node" style="left: 33%; top: 75%;" onclick="handleMicroClick(event, 'yazek-flow')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Derinleş</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">YAZEK<br />Akışı</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold uppercase tracking-wider mb-2">YAZEK · yazek.meb.gov.tr</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">Beyan &amp; İhlal Süreci</h4>
+              <div class="space-y-2.5 text-left text-xs w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-sky-400/30 rounded-xl p-2.5">
+                  <span class="text-sky-300 font-bold">Beyan Zorunlu:</span> Öğrenci YZ ile etkileşiyorsa, öğrenci verisi işleniyorsa veya karar destek varsa (uygulama öncesi).
+                </div>
+                <div class="bg-slate-800/90 border border-emerald-400/30 rounded-xl p-2.5">
+                  <span class="text-emerald-300 font-bold">Beyan Gerekmez:</span> Öğretmenin yalnızca kendi ders hazırlığı ve bireysel mesleki gelişimi.
+                </div>
+                <div class="bg-slate-800/90 border border-rose-400/30 rounded-xl p-2.5">
+                  <span class="text-rose-300 font-bold">İhlal Şüphesi:</span> Okul YZ Etiği Ekibi en geç <strong>15 günde</strong> inceler; şüphe varsa uygulama <strong>derhâl durdurulur</strong>.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Micro Node 1B: 8 Temel İlke -->
+          <div id="micro-eight-principles" class="micro-node" style="left: 67%; top: 75%;" onclick="handleMicroClick(event, 'eight-principles')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Derinleş</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">8 Temel<br />İlke</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold uppercase tracking-wider mb-2">Etik Kılavuz Temeli</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">8 Temel Etik İlke</h4>
+              <div class="grid grid-cols-2 gap-1.5 text-left text-[11px] w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">1.</strong> İnsan Merkezli &amp; Hak Temelli</div>
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">2.</strong> Eşitlik &amp; Kapsayıcılık</div>
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">3.</strong> Şeffaflık &amp; Açıklanabilirlik</div>
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">4.</strong> Mahremiyet &amp; Veri Yönetişimi</div>
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">5.</strong> Güvenilirlik &amp; Emniyet</div>
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">6.</strong> Hesap Verebilirlik &amp; İnsan Denetimi</div>
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">7.</strong> Eğitsel Değer &amp; Nitelikli Katkı</div>
+                <div class="bg-slate-800/90 border border-sky-400/25 rounded-lg p-2"><strong class="text-sky-300">8.</strong> Millî &amp; Manevi Değerlere Uyum</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SPHERE 2: 7 TEMEL RİSK ALANI -->
+      <div id="node-risks" class="topic-sphere" style="left: 2840px; top: 1280px; --node-color: #fbbf24; --node-glow: rgba(251,191,36,0.26);" onclick="handleNodeClick(event, 'risks')">
+        <div class="macro-view">
+          <div class="w-24 h-24 rounded-3xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mb-6 text-amber-300">
+            <svg class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          </div>
+          <span class="text-amber-300 text-sm font-bold tracking-widest uppercase mb-2">02 · Risk Haritası</span>
+          <h2 class="font-display text-4xl font-bold text-white leading-snug">7 Temel<br />Risk Alanı</h2>
+        </div>
+
+        <div class="detail-layer">
+          <div class="detail-header-content w-full">
+            <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">Bölüm 2 · Çocuk Hakları Perspektifi</span>
+            <h3 class="font-display text-2xl font-bold text-white mb-2">Çok Katmanlı Risk Çerçevesi</h3>
+            <div class="flex flex-wrap justify-center gap-1.5 max-w-md mx-auto text-[11px] font-medium">
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">1. Veri Gizliliği</span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">2. Algoritmik Önyargı</span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">3. Şeffaflık Eksikliği</span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">4. Akademik Dürüstlük</span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">5. Pedagojik Zorluklar</span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">6. Erişim Eşitsizliği</span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">7. Gözetim</span>
+            </div>
+          </div>
+
+          <!-- Micro Node 2A -->
+          <div id="micro-hidden-traps" class="micro-node" style="left: 33%; top: 75%;" onclick="handleMicroClick(event, 'hidden-traps')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Derinleş</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">Görünmeyen<br />Tuzaklar</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">Bilişsel &amp; Algoritmik Risk</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">4 Kritik Kavram</h4>
+              <div class="space-y-2 text-left text-xs w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-amber-400/30 rounded-xl p-2">
+                  <strong class="text-amber-300">Kara Kutu:</strong> Karar mantığı görünmezse öğretmen denetimi zayıflar.
+                </div>
+                <div class="bg-slate-800/90 border border-amber-400/30 rounded-xl p-2">
+                  <strong class="text-amber-300">Halüsinasyon:</strong> Gerçek gibi görünen uydurma kaynak ve hatalı bilgi.
+                </div>
+                <div class="bg-slate-800/90 border border-amber-400/30 rounded-xl p-2">
+                  <strong class="text-amber-300">Metabilişsel Tembellik:</strong> Hazır cevaplara bağımlılıkla derin öğrenmenin erimesi.
+                </div>
+                <div class="bg-slate-800/90 border border-amber-400/30 rounded-xl p-2">
+                  <strong class="text-amber-300">Nöroçeşitlilik Önyargısı:</strong> DEHB/otizm davranışlarının "ilgisiz" etiketlenmesi.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Micro Node 2B -->
+          <div id="micro-kvkk-biometric" class="micro-node" style="left: 67%; top: 75%;" onclick="handleMicroClick(event, 'kvkk-biometric')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Derinleş</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">KVKK &amp;<br />Mahremiyet</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">Veri Yönetişimi</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">Kırmızı Çizgiler</h4>
+              <div class="space-y-2.5 text-left text-xs w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-amber-400/30 rounded-xl p-2.5">
+                  <strong class="text-amber-300">Özel Nitelikli Veri:</strong> Yüz ifadesi, ses tonu, iskelet haritası için <em>genel teknoloji izni yetmez</em>; konuya özgü açık rıza gerekir.
+                </div>
+                <div class="bg-slate-800/90 border border-amber-400/30 rounded-xl p-2.5">
+                  <strong class="text-amber-300">Çıkarımsal Risk:</strong> Modeller doğrudan verilmeyen hassas bilgileri örüntülerden tahmin edebilir.
+                </div>
+                <div class="bg-slate-800/90 border border-amber-400/30 rounded-xl p-2.5">
+                  <strong class="text-amber-300">Unutulma Hakkı:</strong> Dijital izlerin çocuğun geleceğini etkilememesi için saklama ve silme süreleri tanımlanmalıdır.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SPHERE 3: OLUMLU SENARYOLAR -->
+      <div id="node-positive" class="topic-sphere" style="left: 2960px; top: 2460px; --node-color: #34d399; --node-glow: rgba(52,211,153,0.26);" onclick="handleNodeClick(event, 'positive')">
+        <div class="macro-view">
+          <div class="w-24 h-24 rounded-3xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center mb-6 text-emerald-300">
+            <svg class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <span class="text-emerald-300 text-sm font-bold tracking-widest uppercase mb-2">03 · İyi Uygulamalar</span>
+          <h2 class="font-display text-4xl font-bold text-white leading-snug">Olumlu<br />Senaryolar</h2>
+        </div>
+
+        <div class="detail-layer">
+          <div class="detail-header-content w-full">
+            <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-2">Senaryo 1 · 5 · 8</span>
+            <h3 class="font-display text-2xl font-bold text-white mb-2">Etik Tasarım Örnekleri</h3>
+            <div class="space-y-1.5 text-left text-xs max-w-sm mx-auto">
+              <div class="bg-slate-800/75 border border-emerald-400/25 rounded-xl px-3 py-2">
+                <strong class="text-emerald-300">Senaryo 1:</strong> Öğrenme analitiğinde anonimleştirme, veli onamı ve kalıcı etiketleme yapmama.
+              </div>
+              <div class="bg-slate-800/75 border border-emerald-400/25 rounded-xl px-3 py-2">
+                <strong class="text-emerald-300">Senaryo 5:</strong> Üniversite tercih sisteminde cinsiyet önyargısını önceden yakalama.
+              </div>
+              <div class="bg-slate-800/75 border border-emerald-400/25 rounded-xl px-3 py-2">
+                <strong class="text-emerald-300">Senaryo 8:</strong> Kişiselleştirilmiş öğrenme asistanında şeffaf gerekçe sunumu.
+              </div>
+            </div>
+          </div>
+
+          <!-- Micro Node 3A -->
+          <div id="micro-synthetic-test" class="micro-node" style="left: 33%; top: 76%;" onclick="handleMicroClick(event, 'synthetic-test')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Senaryo 5</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">Hayali<br />Profil Testi</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-2">Rehberlik · Lise</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">Önyargıyı Önceden Yakalamak</h4>
+              <p class="text-xs text-slate-300 leading-relaxed max-w-xs mb-3">
+                Rehber öğretmen, sistemi gerçek öğrencilere açmadan önce <strong class="text-white">yalnızca cinsiyeti farklı</strong> hayali profillerle test eder.
+              </p>
+              <div class="bg-slate-800/90 border border-emerald-400/30 rounded-xl p-3 text-left text-xs w-full max-w-xs space-y-1.5">
+                <div><strong class="text-rose-300">Bulgu:</strong> Erkeğe mühendislik, kadına öğretmenlik/hemşirelik önerisi.</div>
+                <div><strong class="text-emerald-300">Çözüm:</strong> Firmaya bildirim, algoritma düzeltmesi, yeniden test ve veli onayı sonrası kontrollü kullanım.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Micro Node 3B -->
+          <div id="micro-open-blackbox" class="micro-node" style="left: 67%; top: 76%;" onclick="handleMicroClick(event, 'open-blackbox')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Senaryo 8</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">Kara Kutuyu<br />Açmak</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-2">Matematik · Ortaokul</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">Şeffaf Öğrenme Asistanı</h4>
+              <div class="space-y-2 text-left text-xs w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-emerald-400/30 rounded-xl p-2.5">
+                  <strong class="text-emerald-300">"Neden bu öneriyi alıyorum?"</strong> butonu ile öğrenciye sade gerekçe gösterimi.
+                </div>
+                <div class="bg-slate-800/90 border border-emerald-400/30 rounded-xl p-2.5">
+                  <strong class="text-emerald-300">Net Ayrım:</strong> Arayüzde <em>"Yapay zekâ önerisi"</em> ve <em>"Öğretmen notu"</em> ayrı etiketlenir.
+                </div>
+                <div class="bg-slate-800/90 border border-emerald-400/30 rounded-xl p-2.5">
+                  <strong class="text-emerald-300">İnsan Müdahalesi:</strong> Öğretmen öneriyi değiştirebilir; öğrenciye <em>"uygun değilse öğretmenine danış"</em> uyarısı verilir.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SPHERE 4: OLUMSUZ SENARYOLAR -->
+      <div id="node-negative" class="topic-sphere" style="left: 2000px; top: 2980px; --node-color: #fb7185; --node-glow: rgba(251,113,133,0.26);" onclick="handleNodeClick(event, 'negative')">
+        <div class="macro-view">
+          <div class="w-24 h-24 rounded-3xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center mb-6 text-rose-300">
+            <svg class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <span class="text-rose-300 text-sm font-bold tracking-widest uppercase mb-2">04 · İhlal Vakaları</span>
+          <h2 class="font-display text-4xl font-bold text-white leading-snug">Olumsuz<br />Senaryolar</h2>
+        </div>
+
+        <div class="detail-layer">
+          <div class="detail-header-content w-full">
+            <span class="inline-block px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 text-xs font-bold uppercase tracking-wider mb-2">7 Risk Vakası (S2, S3, S4, S6, S7, S9, S10)</span>
+            <h3 class="font-display text-2xl font-bold text-white mb-2">Sınıfta Karşılaşılan İhlaller</h3>
+            <div class="grid grid-cols-2 gap-1.5 max-w-md mx-auto text-left text-[11px]">
+              <div class="bg-slate-800/75 border border-rose-400/25 rounded-lg px-2.5 py-1.5"><strong class="text-rose-300">S2:</strong> LGS panelinde veri sızıntısı</div>
+              <div class="bg-slate-800/75 border border-rose-400/25 rounded-lg px-2.5 py-1.5"><strong class="text-rose-300">S3:</strong> İzinsiz biyometrik bulut kaydı</div>
+              <div class="bg-slate-800/75 border border-rose-400/25 rounded-lg px-2.5 py-1.5"><strong class="text-rose-300">S4:</strong> Yerel dilde düşük puanlama</div>
+              <div class="bg-slate-800/75 border border-rose-400/25 rounded-lg px-2.5 py-1.5"><strong class="text-rose-300">S6:</strong> Uydurma kaynaklı tarih ödevi</div>
+              <div class="bg-slate-800/75 border border-rose-400/25 rounded-lg px-2.5 py-1.5"><strong class="text-rose-300">S7:</strong> Hazır cevapla pasif öğrenme</div>
+              <div class="bg-slate-800/75 border border-rose-400/25 rounded-lg px-2.5 py-1.5"><strong class="text-rose-300">S9–10:</strong> Dijital uçurum &amp; gözetim</div>
+            </div>
+          </div>
+
+          <!-- Micro Node 4A -->
+          <div id="micro-surveillance" class="micro-node" style="left: 33%; top: 76%;" onclick="handleMicroClick(event, 'surveillance')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-rose-300">S2 &amp; S10</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">Etiketleme<br />&amp; Gözetim</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold uppercase tracking-wider mb-2">Güven İklimi Riski</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">Öğrenci Duygusu Kime Ait?</h4>
+              <div class="space-y-2.5 text-left text-xs w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-rose-400/30 rounded-xl p-2.5">
+                  <strong class="text-rose-300">S2 (Sızıntı):</strong> "Başarısızlık riski yüksek" etiketleri sosyal medyaya sızınca akran mahcubiyeti ve güven kaybı doğar.
+                </div>
+                <div class="bg-slate-800/90 border border-rose-400/30 rounded-xl p-2.5">
+                  <strong class="text-rose-300">S10 (Gözetim):</strong> Kamera/mikrofon destekli duygu analizi, öğretmeni yüksek puan veren yüzeysel etkinliklere iter; hareketli öğrenciyi "uyumsuz" damgalar.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Micro Node 4B -->
+          <div id="micro-academic-erosion" class="micro-node" style="left: 67%; top: 76%;" onclick="handleMicroClick(event, 'academic-erosion')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-rose-300">S6, S7 &amp; S9</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">Akademik<br />Erozyon</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold uppercase tracking-wider mb-2">Öğrenme &amp; Adalet Riski</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">Biçim ≠ Öğrenme</h4>
+              <div class="space-y-2 text-left text-xs w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-rose-400/30 rounded-xl p-2">
+                  <strong class="text-rose-300">S6 (Halüsinasyon):</strong> Var olmayan kitap/makaleler akıcı metin yüzünden yüksek not alır; süreç ve kaynak denetlenmelidir.
+                </div>
+                <div class="bg-slate-800/90 border border-rose-400/30 rounded-xl p-2">
+                  <strong class="text-rose-300">S7 (YZ Paradoksu):</strong> Hazır çözüm adımları soru tipi değişince akıl yürütmeyi zayıflatır.
+                </div>
+                <div class="bg-slate-800/90 border border-rose-400/30 rounded-xl p-2">
+                  <strong class="text-rose-300">S9 (Erişim):</strong> Ücretli YZ kullananlar daha başarılı görünürken erişimsiz öğrenciler "düşük motivasyonlu" sanılır.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SPHERE 5: OKUL EYLEM PLANI & KONTROL LİSTESİ -->
+      <div id="node-checklist" class="topic-sphere" style="left: 1040px; top: 2460px; --node-color: #a78bfa; --node-glow: rgba(167,139,250,0.28);" onclick="handleNodeClick(event, 'checklist')">
+        <div class="macro-view">
+          <div class="w-24 h-24 rounded-3xl bg-violet-500/15 border border-violet-400/40 flex items-center justify-center mb-6 text-violet-300">
+            <svg class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+          </div>
+          <span class="text-violet-300 text-sm font-bold tracking-widest uppercase mb-2">05 · Uygulama</span>
+          <h2 class="font-display text-4xl font-bold text-white leading-snug">Okul Eylem<br />Planı</h2>
+        </div>
+
+        <div class="detail-layer">
+          <div class="detail-header-content w-full">
+            <span class="inline-block px-3 py-1 rounded-full bg-violet-500/15 text-violet-300 text-xs font-bold uppercase tracking-wider mb-2">Bölüm 4 · Son Söz &amp; Kontrol Listesi</span>
+            <h3 class="font-display text-2xl font-bold text-white mb-2">3 Aşamalı Etik Güvence</h3>
+            <p class="text-slate-300 text-sm max-w-sm mx-auto mb-3">
+              İyi uygulama aracı açmakla değil; <strong class="text-white">önceden riski görmek, insan denetimini korumak ve süreci izlemekle</strong> başlar.
+            </p>
+            <div class="grid grid-cols-3 gap-2 max-w-md mx-auto text-[11px]">
+              <div class="bg-slate-800/80 border border-violet-400/30 rounded-xl p-2">
+                <div class="text-violet-300 font-bold">1. Öncesi</div>
+                <div class="text-slate-300 mt-0.5">YAZEK, KVKK &amp; Test</div>
+              </div>
+              <div class="bg-slate-800/80 border border-violet-400/30 rounded-xl p-2">
+                <div class="text-violet-300 font-bold">2. Sırası</div>
+                <div class="text-slate-300 mt-0.5">İnsan Denetimi</div>
+              </div>
+              <div class="bg-slate-800/80 border border-violet-400/30 rounded-xl p-2">
+                <div class="text-violet-300 font-bold">3. Sonrası</div>
+                <div class="text-slate-300 mt-0.5">İtiraz &amp; Silme</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Micro Node 5A -->
+          <div id="micro-pre-check" class="micro-node" style="left: 33%; top: 76%;" onclick="handleMicroClick(event, 'pre-check')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-violet-300">Kontrol 1</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">Başlamadan<br />5 Adım</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold uppercase tracking-wider mb-2">Uygulama Öncesi</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">5 Altın Kontrol</h4>
+              <ul class="space-y-1.5 text-left text-xs w-full max-w-xs text-slate-200">
+                <li class="bg-slate-800/90 border border-violet-400/25 rounded-lg px-2.5 py-1.5">✓ <strong class="text-violet-300">YAZEK:</strong> Etik Beyan Formunu doldur.</li>
+                <li class="bg-slate-800/90 border border-violet-400/25 rounded-lg px-2.5 py-1.5">✓ <strong class="text-violet-300">KVKK:</strong> Konuya özgü veli rızası + anonimleştirme.</li>
+                <li class="bg-slate-800/90 border border-violet-400/25 rounded-lg px-2.5 py-1.5">✓ <strong class="text-violet-300">Test:</strong> Hayali profillerle önyargı kontrolü yap.</li>
+                <li class="bg-slate-800/90 border border-violet-400/25 rounded-lg px-2.5 py-1.5">✓ <strong class="text-violet-300">Eşitlik:</strong> Cihaz/internet yoksa çevrimdışı alternatif sun.</li>
+                <li class="bg-slate-800/90 border border-violet-400/25 rounded-lg px-2.5 py-1.5">✓ <strong class="text-violet-300">Şeffaflık:</strong> Öğrenciye yaşa uygun amaç açıklaması yap.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Micro Node 5B -->
+          <div id="micro-human-loop" class="micro-node" style="left: 67%; top: 76%;" onclick="handleMicroClick(event, 'human-loop')">
+            <div class="micro-label">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-violet-300">Kontrol 2</span>
+              <span class="font-display text-sm font-bold text-white leading-tight mt-0.5">İnsan<br />Denetimi</span>
+            </div>
+            <div class="sub-detail-layer">
+              <span class="px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold uppercase tracking-wider mb-2">Süreç &amp; Sorumluluk</span>
+              <h4 class="font-display text-2xl font-bold text-white mb-3">Öğretmen Merkezde</h4>
+              <div class="space-y-2 text-left text-xs w-full max-w-xs">
+                <div class="bg-slate-800/90 border border-violet-400/30 rounded-xl p-2.5">
+                  <strong class="text-violet-300">Nihai Karar:</strong> YZ puanı ve etiketi tek başına not veya karar olamaz; öğretmen gözlemi esastır.
+                </div>
+                <div class="bg-slate-800/90 border border-violet-400/30 rounded-xl p-2.5">
+                  <strong class="text-violet-300">Süreç Ölçme:</strong> Ödevlerde taslak, kaynak doğrulama ve YZ kullanım beyanı değerlendirilir.
+                </div>
+                <div class="bg-slate-800/90 border border-violet-400/30 rounded-xl p-2.5">
+                  <strong class="text-violet-300">Haklar:</strong> Öğrenci/veli itiraz etme, açıklama isteme ve veri silme hakkına sahiptir.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP-LEFT HUD: Breadcrumb & Zoom-Out -->
+  <div class="fixed top-4 left-4 z-30 flex items-center gap-2.5">
+    <button onclick="goToStep(0)" class="hud-glass px-3.5 py-2 rounded-xl text-xs font-semibold text-cyan-300 hover:text-white hover:border-cyan-400/50 transition flex items-center gap-2" title="Büyük Resme Dön (ESC)">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14zM8 11h6" />
+      </svg>
+      <span>Merkez (ESC)</span>
+    </button>
+    <div id="breadcrumb" class="hud-glass px-3.5 py-2 rounded-xl text-xs text-slate-300 font-medium hidden sm:flex items-center gap-2">
+      Genel Bakış
+    </div>
+  </div>
+
+  <!-- TOP-RIGHT HUD: Speaker Notes Toggle & Drawer -->
+  <div class="fixed top-4 right-4 z-30 flex flex-col items-end gap-2">
+    <button id="notes-toggle" onclick="toggleNotes()" class="hud-glass px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:text-cyan-300 hover:border-cyan-400/50 transition flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
+      </svg>
+      <span>Konuşmacı Notu</span>
+    </button>
+    <div id="notes-panel" class="hud-glass w-80 sm:w-96 max-h-[60vh] rounded-2xl p-4 shadow-2xl transition-all duration-300 origin-top-right hidden">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-2 mb-2.5">
+        <span id="notes-title" class="text-xs font-bold uppercase tracking-wider text-cyan-300">Konuşmacı Notu</span>
+        <span id="notes-ref" class="text-[11px] text-slate-400">MEB · 2026</span>
+      </div>
+      <div id="notes-body" class="notes-scroll overflow-y-auto max-h-[44vh] text-xs sm:text-sm text-slate-200 leading-relaxed space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM HUD: Navigation Controls & Step Dots -->
+  <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 hud-glass px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-2xl">
+    <button onclick="prevStep()" class="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-cyan-500/20 hover:text-cyan-300 flex items-center justify-center transition" title="Önceki (←)">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+      </svg>
+    </button>
+
+    <div id="step-dots" class="flex items-center gap-1.5"></div>
+
+    <span id="step-counter" class="text-xs font-mono text-slate-300 min-w-[46px] text-center">1 / 17</span>
+
+    <button onclick="nextStep()" class="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-cyan-500/20 hover:text-cyan-300 flex items-center justify-center transition" title="Sonraki (→ veya Boşluk)">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+      </svg>
+    </button>
+  </div>
+
+  <script>
+    // Sphere coordinates & Micro-node offsets (relative to 580x580 sphere center: 290,290)
+    const NODES = {
+      yazek:     { x: 1160, y: 1280, label: 'YAZEK & 8 Etik İlke' },
+      risks:     { x: 2840, y: 1280, label: '7 Temel Risk Alanı' },
+      positive:  { x: 2960, y: 2460, label: 'Olumlu Senaryolar' },
+      negative:  { x: 2000, y: 2980, label: 'Olumsuz Senaryolar' },
+      checklist: { x: 1040, y: 2460, label: 'Okul Eylem Planı' }
+    };
+
+    // Helper to get exact canvas coordinates of a micro-node inside its parent sphere
+    // Parent sphere is 580x580; detail-layer has inset 28px -> inner box is 524x524.
+    function microCoords(nodeId, leftPct, topPct) {
+      const n = NODES[nodeId];
+      const innerSize = 524;
+      const offsetX = (leftPct / 100 - 0.5) * innerSize;
+      const offsetY = (topPct / 100 - 0.5) * innerSize;
+      return { x: n.x + offsetX, y: n.y + offsetY };
+    }
+
+    const STEPS = [
+      {
+        level: 0, nodeId: null, microId: null,
+        x: 2000, y: 2130,
+        title: 'Genel Bakış — Büyük Resim',
+        ref: 'Kapak & Sunuş (s. 7–10)',
+        notes: 'Sunuma büyük resimle başlayın: MEB’in Aralık 2026 tarihli Eğitimde Yapay Zekâ Uygulamaları Etik Kullanım Rehberi, yapay zekâyı eğitimin öznesi olan insanın yerine koymaz; onu öğrenmeyi destekleyen, öğretmen denetiminde çalışan bir araç olarak konumlandırır. Çevredeki 5 yörünge küresi rehberin tüm mimarisini özetler.'
+      },
+      // 1. YAZEK & 8 İlke
+      {
+        level: 1, nodeId: 'yazek', microId: null,
+        x: NODES.yazek.x, y: NODES.yazek.y,
+        title: 'YAZEK & 8 Etik İlke',
+        ref: 'Bölüm 1 (s. 11–16)',
+        notes: 'Rehber, Türkiye Yüzyılı Maarif Modeli ve 2025–2029 Yapay Zekâ Politika Belgesi üzerine kuruludur. Temel yaklaşımı yasaklayıcı değil, önleyici ve rehberlik edicidir. Öğretmenlere "Hangi aracı seçeyim?" sorusundan önce "Hangi koşullarda ve etik sorumluluklarla kullanmalıyım?" sorusunu sordurur.'
+      },
+      {
+        level: 2, nodeId: 'yazek', microId: 'yazek-flow',
+        ...microCoords('yazek', 33, 75),
+        title: 'YAZEK Beyan & İhlal Akışı',
+        ref: 'Bölüm 1.2.1 & Görsel 1 (s. 13–14)',
+        notes: '2 Şubat 2026’da açılan YAZEK (yazek.meb.gov.tr) öğretmeni bekleten bir bürokratik onay mekanizması değildir; uygulama öncesi etik sorumluluğu kayıt altına alır. Öğretmenin kendi ders hazırlığı beyana tabi değildir. Ancak öğrenci YZ ile etkileşiyor veya verisi işleniyorsa beyan zorunludur. İhlal başvurularını Okul YZ Etiği Ekibi en geç 15 günde inceler.'
+      },
+      {
+        level: 2, nodeId: 'yazek', microId: 'eight-principles',
+        ...microCoords('yazek', 67, 75),
+        title: '8 Temel Etik İlke',
+        ref: 'Bölüm 1.3 (s. 14–15)',
+        notes: 'Eğitimde Yapay Zekâ Uygulamaları Etik Kılavuzu’ndaki bu 8 ilke, tüm okul uygulamalarının anayasasıdır. Özellikle 6. ilke (Hesap Verebilirlik ve İnsan Denetimi) öğrencinin geleceğini etkileyen hiçbir kararın yalnızca algoritmaya bırakılamayacağını vurgular.'
+      },
+      // 2. 7 Risk Alanı
+      {
+        level: 1, nodeId: 'risks', microId: null,
+        x: NODES.risks.x, y: NODES.risks.y,
+        title: '7 Temel Risk Alanı',
+        ref: 'Bölüm 2 & Tablo 1 (s. 17–25)',
+        notes: 'Yapay zekâ politikaları genellikle "yetişkin merkezli" yazılır; oysa K–12 ortamında UNICEF’in çocuk merkezli yaklaşımı gereği gelişimsel kırılganlıklar dikkate alınmalıdır. Rehber tüm tehlikeleri 7 ana risk alanı ve 21 alt boyutta sınıflandırır.'
+      },
+      {
+        level: 2, nodeId: 'risks', microId: 'hidden-traps',
+        ...microCoords('risks', 33, 75),
+        title: 'Görünmeyen Tuzaklar',
+        ref: 'Bölüm 2.2–2.5 (s. 19–22)',
+        notes: 'Sınıfta en sık gözden kaçan 4 risk: Karar mekanizması belirsiz "kara kutu" sistemler, gerçek gibi görünen "halüsinasyon" kaynaklar, hazır cevapların yarattığı "metabilişsel tembellik" ve DEHB/otizm spektrumundaki öğrencilerin duygu tanıma sistemlerince yanlış etiketlenmesi.'
+      },
+      {
+        level: 2, nodeId: 'risks', microId: 'kvkk-biometric',
+        ...microCoords('risks', 67, 75),
+        title: 'KVKK & Mahremiyet Sınırları',
+        ref: 'Bölüm 2.1 (s. 18–19)',
+        notes: 'Küçük yaştaki öğrenciler bilinçli onam veremez; sorumluluk okul ve velidedir. Yüz, ses, hareket gibi biyometrik veriler özel niteliklidir ve sene başındaki genel teknoloji izni bunlar için geçerli sayılamaz. Ayrıca verilerin ticari amaçla kullanılmaması ve unutulma hakkı gözetilmelidir.'
+      },
+      // 3. Olumlu Senaryolar
+      {
+        level: 1, nodeId: 'positive', microId: null,
+        x: NODES.positive.x, y: NODES.positive.y,
+        title: 'Olumlu Senaryolar (İyi Uygulamalar)',
+        ref: 'Bölüm 3 · Senaryo 1, 5, 8 (s. 30–45)',
+        notes: 'Rehber yalnızca yasakları değil, doğru uygulamanın nasıl yapılacağını da 3 somut iyi uygulama senaryosuyla gösterir. Ortak payda: Uygulama öncesi planlama, şeffaf bilgilendirme, YAZEK beyanı ve öğretmen denetimidir.'
+      },
+      {
+        level: 2, nodeId: 'positive', microId: 'synthetic-test',
+        ...microCoords('positive', 33, 76),
+        title: 'Senaryo 5: Hayali Profil Testi',
+        ref: 'Senaryo 5 (s. 38–39)',
+        notes: 'Rehber öğretmen Burcu Hanım’ın örneği okullar için altın standarttır: Tercih öneri sistemini gerçek öğrencilere açmadan önce yalnızca cinsiyeti değişen sentetik profillerle test eder, cinsiyet önyargısını yakalar ve yazılım firmasına düzelttirir.'
+      },
+      {
+        level: 2, nodeId: 'positive', microId: 'open-blackbox',
+        ...microCoords('positive', 67, 76),
+        title: 'Senaryo 8: Kara Kutuyu Açmak',
+        ref: 'Senaryo 8 (s. 44–45)',
+        notes: 'Matematik öğretmeni Zeynep Hanım, öğrenme asistanının arayüzüne "Neden bu öneriyi alıyorum?" açıklaması ve "Yapay zekâ önerisi / Öğretmen notu" ayrımı ekletir. Böylece öğrenci öneriyi mutlak öğretmen kararı sanmaz ve kendi öğrenme sürecini anlar.'
+      },
+      // 4. Olumsuz Senaryolar
+      {
+        level: 1, nodeId: 'negative', microId: null,
+        x: NODES.negative.x, y: NODES.negative.y,
+        title: 'Olumsuz Senaryolar (İhlal Vakaları)',
+        ref: 'Bölüm 3 · 7 Olumsuz Senaryo (s. 32–50)',
+        notes: 'Rehberdeki 7 olumsuz senaryo, iyi niyetle başlatılan YZ projelerinin etik denetim yapılmadığında nasıl krize dönüşebileceğini gösterir. Her senaryo zümre toplantılarında ve hizmet içi eğitimlerde vaka tartışması olarak kullanılabilir.'
+      },
+      {
+        level: 2, nodeId: 'negative', microId: 'surveillance',
+        ...microCoords('negative', 33, 76),
+        title: 'Senaryo 2 & 10: Etiketleme ve Gözetim',
+        ref: 'Senaryo 2 (s. 32) & Senaryo 10 (s. 48)',
+        notes: 'Senaryo 2’de LGS tahmin panelinin sosyal medyaya sızması öğrencide kaygı ve mahcubiyet yaratır. Senaryo 10’da ise sınıf içi kamera/mikrofon analizi zamanla öğretmen ve öğrenci üzerinde gözetim baskısına dönüşerek sınıfın doğallığını bozar.'
+      },
+      {
+        level: 2, nodeId: 'negative', microId: 'academic-erosion',
+        ...microCoords('negative', 67, 76),
+        title: 'Senaryo 6, 7 & 9: Akademik Erozyon',
+        ref: 'Senaryo 6 (s. 40), 7 (s. 42), 9 (s. 46)',
+        notes: 'Üç kritik ders: (1) Akıcı metin doğru bilgi demek değildir; kaynak ve süreç denetlenmelidir. (2) Hazır çözümler kavramsal öğrenmeyi ve öğretmen diyaloğunu zayıflatır. (3) Dijital erişim eşitsizliği, düşük akademik motivasyonla karıştırılmamalıdır.'
+      },
+      // 5. Okul Eylem Planı
+      {
+        level: 1, nodeId: 'checklist', microId: null,
+        x: NODES.checklist.x, y: NODES.checklist.y,
+        title: 'Okul Eylem Planı & Kontrol Listesi',
+        ref: 'Bölüm 4 · Son Söz (s. 51)',
+        notes: 'Sunumu somut bir eylem planıyla kapatın. Okullarda Okul Yapay Zekâ Etiği Ekibi kurulu olmalı ve her yeni YZ uygulaması "Öncesi – Sırası – Sonrası" üçlü kontrolünden geçmelidir.'
+      },
+      {
+        level: 2, nodeId: 'checklist', microId: 'pre-check',
+        ...microCoords('checklist', 33, 76),
+        title: 'Uygulama Öncesi 5 Altın Kontrol',
+        ref: 'Son Söz & Senaryo Önlemleri',
+        notes: 'Her öğretmen derste yeni bir YZ aracı kullanmadan önce şu 5 soruya "evet" demelidir: YAZEK beyanı yapıldı mı? Özel veriler için açık rıza ve anonimleştirme var mı? Hayali veriyle test edildi mi? Erişimsiz öğrenci için alternatif var mı? Öğrenci bilgilendirildi mi?'
+      },
+      {
+        level: 2, nodeId: 'checklist', microId: 'human-loop',
+        ...microCoords('checklist', 67, 76),
+        title: 'Süreçte İnsan Denetimi',
+        ref: 'Son Söz (s. 51)',
+        notes: 'Nihai pedagojik sorumluluk her zaman öğretmendedir. Öğrencinin hata yapma, deneme ve gelişme hakkı korunmalı; öğrenci ve velilere açıklama isteme, itiraz etme ve verilerinin silinmesini talep etme kanalları açık tutulmalıdır.'
+      },
+      // Final Zoom-Out
+      {
+        level: 0, nodeId: null, microId: null,
+        x: 2000, y: 2130,
+        title: 'Kapanış — Büyük Resme Dönüş',
+        ref: 'MEB · Aralık 2026',
+        notes: 'Büyük resme geri dönerek temel mesajı yineleyin: Yapay zekâ eğitimde ancak insan hakları, çocuk yararı, şeffaflık ve öğretmen özerkliği korunduğunda gerçek eğitsel değer üretir. Katılımınız için teşekkürler.'
+      }
+    ];
+
+    let currentStep = 0;
+    const canvasEl = document.getElementById('canvas');
+    const breadcrumbEl = document.getElementById('breadcrumb');
+    const counterEl = document.getElementById('step-counter');
+    const dotsEl = document.getElementById('step-dots');
+    const notesPanel = document.getElementById('notes-panel');
+    const notesTitle = document.getElementById('notes-title');
+    const notesRef = document.getElementById('notes-ref');
+    const notesBody = document.getElementById('notes-body');
+
+    function buildDots() {
+      dotsEl.innerHTML = '';
+      STEPS.forEach((s, idx) => {
+        const btn = document.createElement('button');
+        btn.title = `${idx + 1}. ${s.title}`;
+        btn.onclick = () => goToStep(idx);
+        const isMain = s.level <= 1;
+        btn.className = `rounded-full transition-all duration-300 ${isMain ? 'w-2.5 h-2.5' : 'w-1.5 h-1.5'} bg-slate-600 hover:bg-cyan-300`;
+        btn.dataset.index = idx;
+        dotsEl.appendChild(btn);
+      });
+    }
+
+    function computeScale(level) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (level === 0) {
+        return Math.min((vw - 60) / 2600, (vh - 140) / 2360);
+      }
+      if (level === 1) {
+        return Math.min((vw - 60) / 680, (vh - 130) / 610);
+      }
+      // level === 2 (micro node diameter = 126px)
+      return Math.min((vw - 80) / 160, (vh - 140) / 145);
+    }
+
+    function applyCamera() {
+      const step = STEPS[currentStep];
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const scale = computeScale(step.level);
+      const centerY = (vh - 56) / 2;
+      const tx = vw / 2 - step.x * scale;
+      const ty = centerY - step.y * scale;
+      canvasEl.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+
+      // Update Sphere & Micro-Node states
+      document.querySelectorAll('.topic-sphere').forEach(el => {
+        el.classList.remove('is-focused', 'is-deep');
+      });
+      document.querySelectorAll('.micro-node').forEach(el => {
+        el.classList.remove('is-active-micro');
+      });
+
+      if (step.nodeId) {
+        const sphereEl = document.getElementById(`node-${step.nodeId}`);
+        if (sphereEl) {
+          if (step.level === 1) {
+            sphereEl.classList.add('is-focused');
+          } else if (step.level === 2) {
+            sphereEl.classList.add('is-deep');
+            const microEl = document.getElementById(`micro-${step.microId}`);
+            if (microEl) microEl.classList.add('is-active-micro');
+          }
+        }
+      }
+
+      // Breadcrumb
+      if (step.level === 0) {
+        breadcrumbEl.innerHTML = `<span class="text-cyan-300 font-semibold">${step.title}</span>`;
+      } else if (step.level === 1) {
+        breadcrumbEl.innerHTML = `<span class="opacity-60 cursor-pointer hover:opacity-100" onclick="goToStep(0)">Genel Bakış</span> <span class="opacity-40">/</span> <span class="text-cyan-300 font-semibold">${step.title}</span>`;
+      } else {
+        const parentIdx = STEPS.findIndex(s => s.level === 1 && s.nodeId === step.nodeId);
+        breadcrumbEl.innerHTML = `<span class="opacity-60 cursor-pointer hover:opacity-100" onclick="goToStep(0)">Genel Bakış</span> <span class="opacity-40">/</span> <span class="opacity-75 cursor-pointer hover:opacity-100" onclick="goToStep(${parentIdx})">${NODES[step.nodeId].label}</span> <span class="opacity-40">/</span> <span class="text-cyan-300 font-semibold">${step.title}</span>`;
+      }
+
+      // Counter & Dots
+      counterEl.textContent = `${currentStep + 1} / ${STEPS.length}`;
+      dotsEl.querySelectorAll('button').forEach((btn, idx) => {
+        const s = STEPS[idx];
+        const active = idx === currentStep;
+        btn.className = active
+          ? 'w-5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.8)] transition-all duration-300'
+          : `rounded-full transition-all duration-300 ${s.level <= 1 ? 'w-2.5 h-2.5 bg-slate-500' : 'w-1.5 h-1.5 bg-slate-600'} hover:bg-cyan-300`;
+      });
+
+      // Speaker Notes
+      notesTitle.textContent = step.title;
+      notesRef.textContent = step.ref;
+      notesBody.textContent = step.notes;
+    }
+
+    function goToStep(idx) {
+      currentStep = Math.max(0, Math.min(STEPS.length - 1, idx));
+      applyCamera();
+    }
+
+    function nextStep() {
+      goToStep(currentStep < STEPS.length - 1 ? currentStep + 1 : 0);
+    }
+
+    function prevStep() {
+      goToStep(currentStep > 0 ? currentStep - 1 : STEPS.length - 1);
+    }
+
+    function handleNodeClick(event, nodeId) {
+      event.stopPropagation();
+      const idx = STEPS.findIndex(s => s.level === 1 && s.nodeId === nodeId);
+      if (idx !== -1) goToStep(idx);
+    }
+
+    function handleMicroClick(event, microId) {
+      event.stopPropagation();
+      const idx = STEPS.findIndex(s => s.level === 2 && s.microId === microId);
+      if (idx !== -1) goToStep(idx);
+    }
+
+    function toggleNotes() {
+      notesPanel.classList.toggle('hidden');
+    }
+
+    // Keyboard Controls
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        nextStep();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        prevStep();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        goToStep(0);
+      } else if (e.key.toLowerCase() === 'n') {
+        toggleNotes();
+      }
+    });
+
+    window.addEventListener('resize', applyCamera);
+
+    // Initialize
+    buildDots();
+    applyCamera();
+  </script>
+</body>
+</html>
